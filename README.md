@@ -232,6 +232,17 @@ await service.Open(ScreenId.Shop);
 happened: an opener can decline, a screen can already be open, and a request arriving mid-transition
 is refused. `IsOpen(screen)` reports anything in the stack, not just the top.
 
+`Current` is the screen on top, as an `IReadOnlyReactiveProperty<TScreen>`, so a watcher reacts to a
+screen change without polling:
+
+```csharp
+service.Current.Changed += screen => tutorials.OnScreenChanged(screen);
+```
+
+It changes once a transition has finished: after an open succeeds, and after a close completes. A
+refused or declined transition raises nothing, and a close notifies the screen below only when the
+closing screen is gone, so `Current` never names a screen the player is not looking at.
+
 ### Screen args
 
 A screen that needs data is given it through navigation, not through a side channel:

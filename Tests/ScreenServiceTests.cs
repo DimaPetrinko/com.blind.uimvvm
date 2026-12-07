@@ -202,13 +202,13 @@ namespace Blind.UiMvvm.Tests
 			Run(service.Open(TestScreen.Modal));
 
 			Assert.That(hub.IsCovered, Is.True);
-			Assert.That(service.Current, Is.EqualTo(TestScreen.Modal));
+			Assert.That(service.Current.Value, Is.EqualTo(TestScreen.Modal));
 
 			Run(service.Close());
 
 			Assert.That(hub.IsCovered, Is.False);
 			Assert.That(weapon.CloseCount, Is.EqualTo(1));
-			Assert.That(service.Current, Is.EqualTo(TestScreen.Hub));
+			Assert.That(service.Current.Value, Is.EqualTo(TestScreen.Hub));
 		}
 
 		[Test]
@@ -222,7 +222,7 @@ namespace Blind.UiMvvm.Tests
 			Run(service.Open(TestScreen.Modal));
 
 			Assert.That(hub.IsCovered, Is.False);
-			Assert.That(service.Current, Is.EqualTo(TestScreen.Modal));
+			Assert.That(service.Current.Value, Is.EqualTo(TestScreen.Modal));
 
 			Run(service.Close());
 
@@ -333,7 +333,7 @@ namespace Blind.UiMvvm.Tests
 			Run(service.Open(TestScreen.Shop));
 
 			Assert.That(hub.IsCovered, Is.False, "the hub was hidden behind a screen that never opened");
-			Assert.That(service.Current, Is.EqualTo(TestScreen.Hub));
+			Assert.That(service.Current.Value, Is.EqualTo(TestScreen.Hub));
 		}
 
 		[Test]
@@ -346,7 +346,7 @@ namespace Blind.UiMvvm.Tests
 
 			Assert.Throws<InvalidOperationException>(() => Run(service.Open(TestScreen.Shop)));
 			Assert.That(hub.IsCovered, Is.False, "the hub was hidden behind a screen that never opened");
-			Assert.That(service.Current, Is.EqualTo(TestScreen.Hub));
+			Assert.That(service.Current.Value, Is.EqualTo(TestScreen.Hub));
 
 			shop.ThrowsOnOpen = false;
 
@@ -367,7 +367,7 @@ namespace Blind.UiMvvm.Tests
 			Run(service.Open(TestScreen.Modal));
 
 			Assert.Throws<InvalidOperationException>(() => Run(service.Close()));
-			Assert.That(service.Current, Is.EqualTo(TestScreen.Hub));
+			Assert.That(service.Current.Value, Is.EqualTo(TestScreen.Hub));
 			Assert.That(hub.IsCovered, Is.False);
 
 			modal.ThrowsOnClose = false;
@@ -385,7 +385,7 @@ namespace Blind.UiMvvm.Tests
 			Run(service.Close());
 
 			Assert.That(hub.CloseCount, Is.Zero);
-			Assert.That(service.Current, Is.EqualTo(TestScreen.Hub));
+			Assert.That(service.Current.Value, Is.EqualTo(TestScreen.Hub));
 			Assert.That(_warnings, Has.Count.EqualTo(1));
 			Assert.That(_warnings[0], Does.Contain("root screen"));
 		}
@@ -408,7 +408,7 @@ namespace Blind.UiMvvm.Tests
 			var service = Create(new RecordingOpener(TestScreen.Hub));
 
 			Assert.DoesNotThrow(() => service.Close());
-			Assert.That(service.Current, Is.EqualTo(TestScreen.None));
+			Assert.That(service.Current.Value, Is.EqualTo(TestScreen.None));
 		}
 
 		[Test]
@@ -461,12 +461,12 @@ namespace Blind.UiMvvm.Tests
 			service.Open(TestScreen.Modal).Forget();
 
 			Assert.That(weapon.OpenCount, Is.EqualTo(1));
-			Assert.That(service.Current, Is.EqualTo(TestScreen.Hub));
+			Assert.That(service.Current.Value, Is.EqualTo(TestScreen.Hub));
 			Assert.That(hub.IsCovered, Is.False);
 
 			weapon.Release(true);
 
-			Assert.That(service.Current, Is.EqualTo(TestScreen.Modal));
+			Assert.That(service.Current.Value, Is.EqualTo(TestScreen.Modal));
 			Assert.That(hub.IsCovered, Is.True);
 		}
 
@@ -487,7 +487,7 @@ namespace Blind.UiMvvm.Tests
 
 			weapon.Release(true);
 
-			Assert.That(service.Current, Is.EqualTo(TestScreen.Modal));
+			Assert.That(service.Current.Value, Is.EqualTo(TestScreen.Modal));
 		}
 
 		/// <summary>
@@ -552,7 +552,7 @@ namespace Blind.UiMvvm.Tests
 			Assert.That(delivered, Is.True);
 			Assert.That(shop.Delivered, Is.EqualTo(new object[] { args }));
 			Assert.That(shop.OpenCount, Is.EqualTo(1));
-			Assert.That(service.Current, Is.EqualTo(TestScreen.Modal));
+			Assert.That(service.Current.Value, Is.EqualTo(TestScreen.Modal));
 			Assert.That(shop.IsCovered, Is.True);
 		}
 
@@ -608,7 +608,7 @@ namespace Blind.UiMvvm.Tests
 
 			Assert.That(opened, Is.False);
 			Assert.That(hub.OpenCount, Is.EqualTo(1));
-			Assert.That(service.Current, Is.EqualTo(TestScreen.Shop));
+			Assert.That(service.Current.Value, Is.EqualTo(TestScreen.Shop));
 			Assert.That(_warnings.Any(warning => warning.Contains("already open")), Is.True);
 		}
 
@@ -652,11 +652,76 @@ namespace Blind.UiMvvm.Tests
 
 			service.Close().Forget();
 
-			Assert.That(service.Current, Is.EqualTo(TestScreen.Modal), "popped before the close finished");
+			Assert.That(service.Current.Value, Is.EqualTo(TestScreen.Modal), "popped before the close finished");
 
 			modal.Release();
 
-			Assert.That(service.Current, Is.EqualTo(TestScreen.Hub));
+			Assert.That(service.Current.Value, Is.EqualTo(TestScreen.Hub));
+		}
+
+		[Test]
+		public void Current_NotifiesEachScreenThatReachesTheTop()
+		{
+			var service = Create(new RecordingOpener(TestScreen.Hub), new RecordingOpener(TestScreen.Modal));
+			var seen = new List<TestScreen>();
+			service.Current.Changed += seen.Add;
+
+			Run(service.Open(TestScreen.Hub));
+			Run(service.Open(TestScreen.Modal));
+			Run(service.Close());
+
+			Assert.That(seen, Is.EqualTo(new[] { TestScreen.Hub, TestScreen.Modal, TestScreen.Hub }));
+		}
+
+		[Test]
+		public void Current_StaysQuiet_WhenATransitionIsRefused()
+		{
+			var declining = new RecordingOpener(TestScreen.Shop) { RefusesToOpen = true };
+			var service = Create(new RecordingOpener(TestScreen.Hub), declining);
+			Run(service.Open(TestScreen.Hub));
+			var notifications = 0;
+			service.Current.Changed += _ => notifications++;
+
+			Run(service.Open(TestScreen.Shop));
+			Run(service.Open(TestScreen.Hub));
+			Run(service.Close());
+
+			Assert.That(notifications, Is.Zero);
+			Assert.That(service.Current.Value, Is.EqualTo(TestScreen.Hub));
+		}
+
+		[Test]
+		public void Current_NotifiesTheScreenBelow_OnlyOnceTheCloseCompletes()
+		{
+			var modal = new GatedCloseOpener(TestScreen.Modal);
+			var service = Create(new RecordingOpener(TestScreen.Hub), modal);
+			Run(service.Open(TestScreen.Hub));
+			Run(service.Open(TestScreen.Modal));
+			var seen = new List<TestScreen>();
+			service.Current.Changed += seen.Add;
+
+			service.Close().Forget();
+
+			Assert.That(seen, Is.Empty, "notified before the close finished");
+
+			modal.Release();
+
+			Assert.That(seen, Is.EqualTo(new[] { TestScreen.Hub }));
+		}
+
+		[Test]
+		public void Current_NotifiesTheScreenBelow_WhenTheCloseThrows()
+		{
+			var modal = new RecordingOpener(TestScreen.Modal) { ThrowsOnClose = true };
+			var service = Create(new RecordingOpener(TestScreen.Hub), modal);
+			Run(service.Open(TestScreen.Hub));
+			Run(service.Open(TestScreen.Modal));
+			var seen = new List<TestScreen>();
+			service.Current.Changed += seen.Add;
+
+			Assert.Throws<InvalidOperationException>(() => Run(service.Close()));
+
+			Assert.That(seen, Is.EqualTo(new[] { TestScreen.Hub }));
 		}
 
 		/// <summary>

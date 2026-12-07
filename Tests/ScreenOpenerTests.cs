@@ -325,7 +325,7 @@ namespace Blind.UiMvvm.Tests
 
 			Assert.That(hub.CurrentRoot!.style.display.value, Is.EqualTo(DisplayStyle.Flex));
 			Assert.That(modal.DestroyCount, Is.EqualTo(1));
-			Assert.That(service.Current, Is.EqualTo(TestScreen.Hub));
+			Assert.That(service.Current.Value, Is.EqualTo(TestScreen.Hub));
 		}
 
 		[Test]

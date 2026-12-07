@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.8.0
+
+The top screen can be watched instead of polled.
+
+### Changed - breaking
+
+- **`IScreenService.Current` is an `IReadOnlyReactiveProperty<TScreen>`.** Its `Changed` event fires
+  once a transition has finished: after an open succeeds, and after a close completes or throws. A
+  refused or declined transition raises nothing. Code that read `Current` reads `Current.Value`, and a
+  hand-written `IScreenService` returns a reactive property.
+
+### Tests
+
+- `ScreenServiceTests` cover the notifications for open and close, the silence on a refused
+  transition, a close that is still running, and a close that throws.
+
 ## 0.7.0
 
 Whether a screen hides the screens beneath it is decided when it opens, so a popup can leave the

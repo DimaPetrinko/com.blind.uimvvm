@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using Blind.Reactive;
 using Cysharp.Threading.Tasks;
 
 namespace Blind.UiMvvm.Navigation
@@ -25,8 +26,11 @@ namespace Blind.UiMvvm.Navigation
 	/// </summary>
 	public interface IScreenService<TScreen> where TScreen : struct, Enum
 	{
-		/// <summary>The screen on top of the stack, or the default value when nothing is open.</summary>
-		TScreen Current { get; }
+		/// <summary>
+		/// The screen on top of the stack, or the default value when nothing is open. It changes once a
+		/// transition has finished: after an open succeeds, and after a close completes or throws.
+		/// </summary>
+		IReadOnlyReactiveProperty<TScreen> Current { get; }
 
 		/// <summary>True while the screen is anywhere in the stack, covered or not.</summary>
 		bool IsOpen(TScreen screen);

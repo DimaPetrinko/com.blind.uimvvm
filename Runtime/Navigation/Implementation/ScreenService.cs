@@ -2,6 +2,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Blind.Reactive;
+using Blind.Reactive.Implementation;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 
@@ -36,6 +38,7 @@ namespace Blind.UiMvvm.Navigation.Implementation
 
 		private readonly IReadOnlyDictionary<TScreen, IScreenOpener<TScreen>> mOpeners;
 		private readonly List<(TScreen Screen, ScreenOpening Opening)> mStack = new();
+		private readonly ReactiveProperty<TScreen> mCurrent = new();
 		private readonly Action<string> mLogWarning;
 		private readonly Action<string> mLogError;
 
@@ -63,7 +66,9 @@ namespace Blind.UiMvvm.Navigation.Implementation
 				.ToDictionary(group => group.Key, group => group.Last());
 		}
 
-		public TScreen Current => mStack.Count > 0 ? mStack[mStack.Count - 1].Screen : default;
+		public IReadOnlyReactiveProperty<TScreen> Current => mCurrent;
+
+		private TScreen Top => mStack.Count > 0 ? mStack[mStack.Count - 1].Screen : default;
 
 		public bool IsOpen(TScreen screen) => mStack.Exists(entry => s_comparer.Equals(entry.Screen, screen));
 
@@ -119,9 +124,9 @@ namespace Blind.UiMvvm.Navigation.Implementation
 			// would hand it Open, SetCovered and Close for two stack slots at once.
 			if (IsOpen(screen))
 			{
-				mLogWarning(s_comparer.Equals(Current, screen)
+				mLogWarning(s_comparer.Equals(Top, screen)
 					? $"{screen} is already the open screen"
-					: $"{screen} is already open underneath {Current}");
+					: $"{screen} is already open underneath {Top}");
 				return false;
 			}
 
@@ -142,6 +147,7 @@ namespace Blind.UiMvvm.Navigation.Implementation
 					SetVisibleScreensCovered(mStack.Count - 1, true);
 
 				mStack.Add((screen, resolvedOpening));
+				mCurrent.Value = Top;
 				return true;
 			}
 			finally
@@ -160,13 +166,13 @@ namespace Blind.UiMvvm.Navigation.Implementation
 
 			if (mStack.Count == 1)
 			{
-				mLogWarning($"{Current} is the root screen and cannot be closed");
+				mLogWarning($"{Top} is the root screen and cannot be closed");
 				return false;
 			}
 
 			if (mIsTransitioning)
 			{
-				mLogWarning($"Ignoring Close of {Current} while another screen transition is still running");
+				mLogWarning($"Ignoring Close of {Top} while another screen transition is still running");
 				return false;
 			}
 
@@ -189,6 +195,7 @@ namespace Blind.UiMvvm.Navigation.Implementation
 				finally
 				{
 					mStack.RemoveAt(mStack.Count - 1);
+					mCurrent.Value = Top;
 				}
 
 				return true;
